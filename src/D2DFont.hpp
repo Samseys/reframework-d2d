@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <tuple>
 
@@ -28,5 +29,6 @@ private:
     ComPtr<IDWriteFontFile> m_fontFile{};
     ComPtr<IDWriteFontCollection1> m_fontCollection{};
     ComPtr<IDWriteTextFormat> m_format{};
+    std::mutex m_shaped_mutex{}; // guards m_shaped only
     LruCache<std::string, std::shared_ptr<const ShapedText>> m_shaped{100};
 };
