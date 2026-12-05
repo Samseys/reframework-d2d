@@ -1,14 +1,43 @@
 # REFramework Direct 2D
-This is an [REFramework](https://github.com/praydog/REFramework) plugin that adds a Direct2D scripting API.
+This is an [REFramework](https://github.com/praydog/REFramework) plugin that adds a 2D drawing scripting API
+(originally built on Direct2D, hence the name).
+
+## About this fork
+A drop-in replacement for [cursey/reframework-d2d](https://github.com/cursey/reframework-d2d) that also works
+under Proton on Linux. The `d2d` API is unchanged, so existing scripts work as they are.
+
+Drawing no longer goes through Direct2D, which runs on top of D3D11On12 and is unreliable under Proton. Shapes are
+drawn with Dear ImGui's D3D12 backend, and text is laid out by DirectWrite (with the same font matching, fallback
+and kerning) and drawn from a glyph cache.
+
+Also: scripts and drawing no longer wait on each other, and misusing the API (drawing outside a draw function,
+`nil` fonts, images or text, text that isn't valid UTF-8) raises a Lua error instead of crashing the game.
+
+## Installing
+Copy `reframework-d2d.dll` to `<gamedir>\reframework\plugins` and `scripts\autorun\reframework-d2d.lua` to
+`<gamedir>\reframework\autorun`. Under Proton, REFramework itself also needs the launch option
+`WINEDLLOVERRIDES="dinput8.dll=n,b" %command%`.
 
 ## Building
 Currently suggest building in RelWithDebInfo so that when issues arise you can debug and fix them.
 ```
-git clone https://github.com/cursey/reframework-d2d.git
+git clone https://github.com/Samseys/reframework-d2d.git
 cd reframework-d2d
 cmake -B build
 cmake --build build --config RelWithDebInfo
 ```
+
+### Building on Linux
+The plugin must use MSVC's ABI like REFramework (a MinGW build crashes when a Lua error is raised), so it's built
+with clang-cl, lld-link and the LLVM tools against a copy of the MSVC headers and libraries:
+```
+cmake -B build-msvc -DCMAKE_TOOLCHAIN_FILE=cmake/clang-cl.cmake -DMSVC_SYSROOT=/path/to/msvc-sysroot -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build-msvc
+```
+`MSVC_SYSROOT` holds `VC/Tools/MSVC/<version>/{include,lib/x64}` and
+`Windows Kits/10/{Include,Lib}/<version>` (`ucrt`, `um`, `shared`, `winrt`), copied from a Visual Studio
+install or downloaded with [msvc-wine](https://github.com/mstorsjo/msvc-wine). The headers spell file names with
+inconsistent case, so on a case-sensitive file system the sysroot also needs lowercase aliases for them.
 
 ## Example
 ```lua
