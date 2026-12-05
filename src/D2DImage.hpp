@@ -1,22 +1,30 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <tuple>
+#include <vector>
 
-#include <d2d1_3.h>
 #include <wincodec.h>
 #include <wrl.h>
+
+#include "imgui.h"
 
 class D2DImage {
 public:
     template <typename T> using ComPtr = Microsoft::WRL::ComPtr<T>;
 
-    D2DImage(ComPtr<IWICImagingFactory> wic, ComPtr<ID2D1DeviceContext> context, std::filesystem::path filepath);
+    D2DImage(ComPtr<IWICImagingFactory> wic, std::filesystem::path filepath);
+    ~D2DImage();
 
-    const auto& bitmap() const { return m_bitmap; }
-    auto size() const { return std::make_tuple(m_size.width, m_size.height); }
+    // Created on first draw, on the render thread, which owns the ImGuiState lock.
+    ImTextureRef texture();
+
+    auto size() const { return std::make_tuple(m_width, m_height); }
 
 private:
-    ComPtr<ID2D1Bitmap> m_bitmap{};
-    D2D1_SIZE_U m_size{};
+    uint32_t m_width{};
+    uint32_t m_height{};
+    std::vector<uint8_t> m_pixels{}; // RGBA, until the texture is created
+    ImTextureData* m_texture{};
 };

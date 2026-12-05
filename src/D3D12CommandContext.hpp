@@ -16,6 +16,7 @@ public:
     void wait(uint32_t ms);
     ComPtr<ID3D12GraphicsCommandList>& begin();
     void end(ID3D12CommandQueue* queue);
+    void abandon();
 
     [[nodiscard]] bool is_setup() const { return m_is_setup; }
 

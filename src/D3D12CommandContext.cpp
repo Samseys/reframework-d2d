@@ -1,3 +1,4 @@
+#include <stdexcept>
 #include "D3D12CommandContext.hpp"
 
 D3D12CommandContext::D3D12CommandContext(ID3D12Device* device, const wchar_t* name) {
@@ -65,8 +66,20 @@ void D3D12CommandContext::wait(uint32_t ms) {
 
 D3D12CommandContext::ComPtr<ID3D12GraphicsCommandList>& D3D12CommandContext::begin() {
     m_mtx.lock();
-    wait(INFINITE);
+    try {
+        wait(INFINITE);
+    } catch (...) {
+        m_mtx.unlock();
+        throw;
+    }
     return m_cmd_list;
+}
+
+// Ends a failed recording without submitting it.
+void D3D12CommandContext::abandon() {
+    m_cmd_list->Close();
+    m_cmd_list->Reset(m_cmd_allocator.Get(), nullptr);
+    m_mtx.unlock();
 }
 
 void D3D12CommandContext::end(ID3D12CommandQueue* command_queue) {

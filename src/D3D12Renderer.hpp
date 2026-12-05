@@ -1,9 +1,10 @@
+#pragma once
+
 #include <chrono>
 #include <functional>
 #include <memory>
+#include <vector>
 
-#include <d3d11.h>
-#include <d3d11on12.h>
 #include <d3d12.h>
 #include <dxgi1_4.h>
 #include <wrl.h>
@@ -12,6 +13,7 @@
 
 #include "D2DPainter.hpp"
 
+// Draws d2d commands with ImGui into an offscreen texture and blends it over the back buffer.
 class D3D12Renderer {
 public:
     enum class RTV : int {
@@ -23,18 +25,12 @@ public:
         COUNT,
     };
 
-    enum class SRV : int { D2D };
+    // SRV 0 is the offscreen texture, ImGui allocates the rest. Overflow is shared once they run out.
+    static constexpr int SRV_COUNT = 256;
+    enum class SRV : int { D2D, Overflow };
 
     D3D12Renderer(IDXGISwapChain* swapchain_, ID3D12Device* device_, ID3D12CommandQueue* cmd_queue_);
-    virtual ~D3D12Renderer() {
-        // Give the command contexts priority cleanup before everything else
-        // so any command lists can finish executing before destroying everything
-        for (auto& cmd_context : m_cmd_contexts) {
-            cmd_context->reset();
-        }
-
-        m_cmd_contexts.clear();
-    }
+    virtual ~D3D12Renderer();
 
     void render(std::function<void(D2DPainter&)> draw_fn, bool update_d2d);
 
@@ -52,11 +48,6 @@ private:
     ComPtr<IDXGISwapChain3> m_swapchain{};
     ComPtr<ID3D12Device> m_device{};
     ComPtr<ID3D12CommandQueue> m_cmd_queue{};
-
-    ComPtr<ID3D11Device> m_d3d11_device{};
-    ComPtr<ID3D11DeviceContext> m_d3d11_context{};
-    ComPtr<ID3D11On12Device> m_d3d11on12_device{};
-    ComPtr<ID3D11Resource> m_wrapped_rt{};
 
     ComPtr<ID3D12DescriptorHeap> m_rtv_heap{};
     ComPtr<ID3D12DescriptorHeap> m_srv_heap{};
@@ -78,6 +69,14 @@ private:
 
     std::unique_ptr<D2DPainter> m_d2d{};
 
+    bool m_imgui_initialized{};
+    bool m_has_drawn{};
+    std::vector<int> m_free_srvs{};
+    std::chrono::steady_clock::time_point m_last_imgui_frame{std::chrono::steady_clock::now()};
+
+    void init_imgui();
+    void draw_d2d(ID3D12GraphicsCommandList* cmd_list, const std::function<void(D2DPainter&)>& draw_fn);
+
     auto& get_rt(RTV rtv) { return m_rts[(int)rtv]; }
 
     D3D12_CPU_DESCRIPTOR_HANDLE get_cpu_rtv(RTV rtv) {
@@ -85,13 +84,16 @@ private:
                 (int)rtv * m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV)};
     }
 
-    D3D12_CPU_DESCRIPTOR_HANDLE get_cpu_srv(SRV srv) {
+    D3D12_CPU_DESCRIPTOR_HANDLE get_cpu_srv(int index) {
         return {m_srv_heap->GetCPUDescriptorHandleForHeapStart().ptr +
-                (int)srv * m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV)};
+                index * m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV)};
     }
 
-    D3D12_GPU_DESCRIPTOR_HANDLE get_gpu_srv(SRV srv) {
+    D3D12_GPU_DESCRIPTOR_HANDLE get_gpu_srv(int index) {
         return {m_srv_heap->GetGPUDescriptorHandleForHeapStart().ptr +
-                (int)srv * m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV)};
+                index * m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV)};
     }
+
+    D3D12_CPU_DESCRIPTOR_HANDLE get_cpu_srv(SRV srv) { return get_cpu_srv((int)srv); }
+    D3D12_GPU_DESCRIPTOR_HANDLE get_gpu_srv(SRV srv) { return get_gpu_srv((int)srv); }
 };

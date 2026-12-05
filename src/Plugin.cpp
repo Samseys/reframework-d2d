@@ -7,6 +7,7 @@
 
 #include "D3D12Renderer.hpp"
 #include "DrawList.hpp"
+#include "Factories.hpp"
 
 using API = reframework::API;
 using Clock = std::chrono::high_resolution_clock;
@@ -14,6 +15,7 @@ using Clock = std::chrono::high_resolution_clock;
 struct Plugin {
     std::unique_ptr<D3D12Renderer> d3d12{};
     D2DPainter* d2d{};
+    bool renderer_failed{}; // retried after a device reset
     std::vector<sol::protected_function> draw_fns{};
     std::vector<sol::protected_function> init_fns{};
     lua_State* lua{};
@@ -90,7 +92,7 @@ void on_ref_lua_state_created(lua_State* l) try {
                     return std::shared_ptr<D2DFont>{nullptr};
                 }
 
-                return std::make_shared<D2DFont>(g_plugin->d2d->dwrite(), font_path, family, size, bold, italic);
+                return std::make_shared<D2DFont>(dwrite_factory(), font_path, family, size, bold, italic);
             } else {
                 size = secondparm.as<int>();
 
@@ -112,10 +114,10 @@ void on_ref_lua_state_created(lua_State* l) try {
                         return std::shared_ptr<D2DFont>{nullptr};
                     }
 
-                    return std::make_shared<D2DFont>(g_plugin->d2d->dwrite(), font_path, "", size, bold, italic);
+                    return std::make_shared<D2DFont>(dwrite_factory(), font_path, "", size, bold, italic);
                 }
 
-                return std::make_shared<D2DFont>(g_plugin->d2d->dwrite(), firstparm, size, bold, italic);
+                return std::make_shared<D2DFont>(dwrite_factory(), firstparm, size, bold, italic);
             }
         },
         "measure", &D2DFont::measure);
@@ -131,7 +133,7 @@ void on_ref_lua_state_created(lua_State* l) try {
                 return std::shared_ptr<D2DImage>{nullptr};
             }
 
-            return std::make_shared<D2DImage>(g_plugin->d2d->wic(), g_plugin->d2d->context(), image_path);
+            return std::make_shared<D2DImage>(wic_factory(), image_path);
         },
         "size", &D2DImage::size);
 
@@ -158,7 +160,7 @@ void on_ref_lua_state_created(lua_State* l) try {
             italic = italic_obj.as<bool>();
         }
 
-        return std::make_shared<D2DFont>(g_plugin->d2d->dwrite(), name, size, bold, italic);
+        return std::make_shared<D2DFont>(dwrite_factory(), name, size, bold, italic);
     };
     d2d["text"] = [](std::shared_ptr<D2DFont>& font, const char* text, float x, float y, unsigned int color) {
         g_plugin->cmds->text(font, text, x, y, color);
@@ -281,6 +283,7 @@ void on_ref_device_reset() try {
     g_plugin->drawlist.acquire().commands.clear();
     g_plugin->d2d = nullptr;
     g_plugin->d3d12.reset();
+    g_plugin->renderer_failed = false;
 } catch (const std::exception& e) {
     handle_error_message(e.what());
     API::get()->log_error("[reframework-d2d] [on_ref_lua_device_reset] %s", e.what());
@@ -292,9 +295,20 @@ void on_ref_frame() try {
     }
 
     if (g_plugin->d3d12 == nullptr) {
+        if (g_plugin->renderer_failed) {
+            return;
+        }
+
         auto renderer_data = API::get()->param()->renderer_data;
-        g_plugin->d3d12 = std::make_unique<D3D12Renderer>((IDXGISwapChain*)renderer_data->swapchain, (ID3D12Device*)renderer_data->device,
-            (ID3D12CommandQueue*)renderer_data->command_queue);
+        try {
+            g_plugin->d3d12 = std::make_unique<D3D12Renderer>((IDXGISwapChain*)renderer_data->swapchain,
+                (ID3D12Device*)renderer_data->device, (ID3D12CommandQueue*)renderer_data->command_queue);
+        } catch (const std::exception& e) {
+            g_plugin->renderer_failed = true;
+            handle_error_message(e.what());
+            API::get()->log_error("[reframework-d2d] Renderer setup failed, not retrying until the device resets: %s", e.what());
+            return;
+        }
         g_plugin->d2d = g_plugin->d3d12->get_d2d().get();
         g_plugin->needs_init = true;
     }

@@ -1,9 +1,14 @@
+#include <algorithm>
+#include <exception>
 #include <stdexcept>
 
-#include <d3d11on12.h>
 #include <d3dcompiler.h>
 
+#include "imgui_impl_dx12.h"
+#include "reframework/API.hpp"
+
 #include "D3D12Shaders.hpp"
+#include "ImGuiState.hpp"
 
 #include "D3D12Renderer.hpp"
 
@@ -11,15 +16,6 @@ D3D12Renderer::D3D12Renderer(IDXGISwapChain* swapchain_, ID3D12Device* device_, 
     : m_swapchain{(IDXGISwapChain3*)swapchain_}
     , m_device{device_}
     , m_cmd_queue{cmd_queue_} {
-
-    if (FAILED(D3D11On12CreateDevice(m_device.Get(), D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr, 0, (IUnknown**)m_cmd_queue.GetAddressOf(),
-            1, 0, &m_d3d11_device, &m_d3d11_context, nullptr))) {
-        throw std::runtime_error{"Failed to create D3D11On12 device"};
-    }
-
-    if (FAILED(m_d3d11_device.As(&m_d3d11on12_device))) {
-        throw std::runtime_error{"Failed to query D3D11On12 device"};
-    }
 
     // Create RTV descriptor heap
     D3D12_DESCRIPTOR_HEAP_DESC rtv_desc = {};
@@ -33,7 +29,7 @@ D3D12Renderer::D3D12Renderer(IDXGISwapChain* swapchain_, ID3D12Device* device_, 
 
     // Create SRV descriptor heap
     D3D12_DESCRIPTOR_HEAP_DESC srv_desc = {};
-    srv_desc.NumDescriptors = 1;
+    srv_desc.NumDescriptors = SRV_COUNT;
     srv_desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
     srv_desc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
 
@@ -67,7 +63,7 @@ D3D12Renderer::D3D12Renderer(IDXGISwapChain* swapchain_, ID3D12Device* device_, 
 
     m_frames_in_flight = m_cmd_contexts.size();
 
-    // Create D2D render target
+    // Create offscreen render target
     auto& backbuffer = get_rt(RTV::BACKBUFFER_0);
     auto backbuffer_desc = backbuffer->GetDesc();
 
@@ -102,19 +98,7 @@ D3D12Renderer::D3D12Renderer(IDXGISwapChain* swapchain_, ID3D12Device* device_, 
     m_device->CreateRenderTargetView(m_rts[(int)RTV::D2D].Get(), nullptr, get_cpu_rtv(RTV::D2D));
     m_device->CreateShaderResourceView(m_rts[(int)RTV::D2D].Get(), nullptr, get_cpu_srv(SRV::D2D));
 
-    D3D11_RESOURCE_FLAGS res_flags{D3D11_BIND_RENDER_TARGET};
-    if (FAILED(m_d3d11on12_device->CreateWrappedResource(get_rt(RTV::D2D).Get(), &res_flags, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
-            D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, IID_PPV_ARGS(&m_wrapped_rt)))) {
-        throw std::runtime_error{"Failed to create wrapped render target"};
-    }
-
-    ComPtr<IDXGISurface> dxgi_surface{};
-
-    if (FAILED(m_wrapped_rt.As(&dxgi_surface))) {
-        throw std::runtime_error{"Failed to query DXGI surface"};
-    }
-
-    m_d2d = std::make_unique<D2DPainter>(m_d3d11_device.Get(), dxgi_surface.Get());
+    m_d2d = std::make_unique<D2DPainter>(m_width, m_height);
 
     // Create root signature.
     D3D12_DESCRIPTOR_RANGE desc_range{};
@@ -291,6 +275,125 @@ D3D12Renderer::D3D12Renderer(IDXGISwapChain* swapchain_, ID3D12Device* device_, 
         vert_buffer->Unmap(0, &range);
         m_render_resources.push_back(std::move(resources));
     }
+
+    init_imgui();
+}
+
+D3D12Renderer::~D3D12Renderer() {
+    // Give the command contexts priority cleanup before everything else
+    // so any command lists can finish executing before destroying everything
+    for (auto& cmd_context : m_cmd_contexts) {
+        cmd_context->reset();
+    }
+
+    m_cmd_contexts.clear();
+
+    if (m_imgui_initialized) {
+        // Only the GPU copies of ImGui's textures go; the next renderer uploads them again.
+        auto lock = ImGuiState::get().lock();
+        ImGui_ImplDX12_Shutdown();
+        ImGuiState::get().free_destroyed_textures();
+    }
+}
+
+void D3D12Renderer::init_imgui() {
+    for (int i = SRV_COUNT - 1; i > (int)SRV::Overflow; i--) {
+        m_free_srvs.push_back(i);
+    }
+
+    auto lock = ImGuiState::get().lock();
+
+    ImGui_ImplDX12_InitInfo info{};
+    info.Device = m_device.Get();
+    info.CommandQueue = m_cmd_queue.Get();
+    info.NumFramesInFlight = (int)m_frames_in_flight;
+    info.RTVFormat = get_rt(RTV::D2D)->GetDesc().Format;
+    info.DSVFormat = DXGI_FORMAT_UNKNOWN;
+    info.UserData = this;
+    info.SrvDescriptorHeap = m_srv_heap.Get();
+    // Never throws: it's called from inside ImGui's backend.
+    info.SrvDescriptorAllocFn = [](ImGui_ImplDX12_InitInfo* info, D3D12_CPU_DESCRIPTOR_HANDLE* out_cpu, D3D12_GPU_DESCRIPTOR_HANDLE* out_gpu) {
+        auto self = (D3D12Renderer*)info->UserData;
+        auto index = (int)SRV::Overflow;
+        if (self->m_free_srvs.empty()) {
+            reframework::API::get()->log_error("[reframework-d2d] Out of texture descriptors: too many images, some will draw wrong");
+        } else {
+            index = self->m_free_srvs.back();
+            self->m_free_srvs.pop_back();
+        }
+        *out_cpu = self->get_cpu_srv(index);
+        *out_gpu = self->get_gpu_srv(index);
+    };
+    info.SrvDescriptorFreeFn = [](ImGui_ImplDX12_InitInfo* info, D3D12_CPU_DESCRIPTOR_HANDLE cpu, D3D12_GPU_DESCRIPTOR_HANDLE) {
+        auto self = (D3D12Renderer*)info->UserData;
+        auto start = self->m_srv_heap->GetCPUDescriptorHandleForHeapStart().ptr;
+        auto increment = self->m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+        auto index = (int)((cpu.ptr - start) / increment);
+        if (index != (int)SRV::Overflow) {
+            self->m_free_srvs.push_back(index);
+        }
+    };
+
+    if (!ImGui_ImplDX12_Init(&info)) {
+        throw std::runtime_error{"Failed to initialize ImGui's D3D12 backend"};
+    }
+
+    // Fail here, not with an assert on the first frame. The destructor won't run, so shut down first.
+    if (!ImGui_ImplDX12_CreateDeviceObjects()) {
+        ImGui_ImplDX12_Shutdown();
+        throw std::runtime_error{"Failed to create ImGui's D3D12 objects (shader compile?)"};
+    }
+    m_imgui_initialized = true;
+}
+
+void D3D12Renderer::draw_d2d(ID3D12GraphicsCommandList* cmd_list, const std::function<void(D2DPainter&)>& draw_fn) {
+    auto lock = ImGuiState::get().lock();
+
+    auto now = std::chrono::steady_clock::now();
+    auto& io = ImGui::GetIO();
+    io.DisplaySize = {(float)m_width, (float)m_height};
+    io.DeltaTime = std::max(std::chrono::duration<float>(now - m_last_imgui_frame).count(), 0.0001f);
+    m_last_imgui_frame = now;
+
+    ImGui_ImplDX12_NewFrame();
+    ImGui::NewFrame();
+
+    m_d2d->begin(ImGui::GetBackgroundDrawList());
+    try {
+        draw_fn(*m_d2d);
+    } catch (...) {
+        // Keep ImGui's frames balanced.
+        m_d2d->end();
+        ImGui::EndFrame();
+        throw;
+    }
+    m_d2d->end();
+
+    ImGui::Render();
+
+    D3D12_RESOURCE_BARRIER barrier{};
+    barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+    barrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
+    barrier.Transition.pResource = get_rt(RTV::D2D).Get();
+    barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+    barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+    barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
+    cmd_list->ResourceBarrier(1, &barrier);
+
+    // Straight alpha blended onto transparent black leaves premultiplied colors, as the composite expects.
+    const float clear_color[4]{0.0f, 0.0f, 0.0f, 0.0f};
+    auto rtv = get_cpu_rtv(RTV::D2D);
+    cmd_list->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
+    cmd_list->ClearRenderTargetView(rtv, clear_color, 0, nullptr);
+    cmd_list->SetDescriptorHeaps(1, m_srv_heap.GetAddressOf());
+
+    ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), cmd_list);
+
+    barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
+    barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+    cmd_list->ResourceBarrier(1, &barrier);
+
+    ImGuiState::get().free_destroyed_textures();
 }
 
 void D3D12Renderer::render(std::function<void(D2DPainter&)> draw_fn, bool update_d2d) {
@@ -299,13 +402,26 @@ void D3D12Renderer::render(std::function<void(D2DPainter&)> draw_fn, bool update
     auto& cmd_list = cmd_context->begin();
     auto& vert_buffer = resources->vert_buffer;
 
-    if (update_d2d) {
-        m_d3d11on12_device->AcquireWrappedResources(m_wrapped_rt.GetAddressOf(), 1);
-        m_d2d->begin();
-        draw_fn(*m_d2d);
-        m_d2d->end();
-        m_d3d11on12_device->ReleaseWrappedResources(m_wrapped_rt.GetAddressOf(), 1);
-        m_d3d11_context->Flush();
+    // If recording throws, discard the list so the next frame starts clean.
+    struct AbandonOnThrow {
+        D3D12CommandContext& context;
+        int exceptions_before{std::uncaught_exceptions()};
+        ~AbandonOnThrow() {
+            if (std::uncaught_exceptions() > exceptions_before) {
+                context.abandon();
+            }
+        }
+    } abandon_on_throw{*cmd_context};
+
+    if (update_d2d && draw_fn) {
+        draw_d2d(cmd_list.Get(), draw_fn);
+        m_has_drawn = true;
+    }
+
+    if (!m_has_drawn) {
+        // Nothing drawn yet, not even a clear.
+        cmd_context->end(m_cmd_queue.Get());
+        return;
     }
 
     auto L = 0.0f;

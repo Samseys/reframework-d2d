@@ -13,6 +13,12 @@ CPMAddPackage(
     VERSION 5.4.3
     DOWNLOAD_ONLY YES
 )
+CPMAddPackage(
+    NAME imgui
+    GITHUB_REPOSITORY ocornut/imgui
+    GIT_TAG v1.93.1
+    DOWNLOAD_ONLY YES
+)
 
 if (lua_ADDED)
     FILE(GLOB lua_sources ${lua_SOURCE_DIR}/*.c)
@@ -25,6 +31,16 @@ if (lua_ADDED)
     )
 endif()
 
+# Private Dear ImGui copy, for tessellation and its D3D12 backend only.
+add_library(imgui STATIC
+    ${imgui_SOURCE_DIR}/imgui.cpp
+    ${imgui_SOURCE_DIR}/imgui_draw.cpp
+    ${imgui_SOURCE_DIR}/imgui_tables.cpp
+    ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_dx12.cpp
+)
+target_include_directories(imgui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
+target_compile_definitions(imgui PUBLIC IMGUI_DISABLE_OBSOLETE_FUNCTIONS IMGUI_DISABLE_DEMO_WINDOWS IMGUI_DISABLE_DEBUG_TOOLS)
 
 add_library(reframework-d2d SHARED
     src/D2DFont.cpp
@@ -32,7 +48,11 @@ add_library(reframework-d2d SHARED
     src/D2DPainter.cpp
     src/D3D12Renderer.cpp
     src/DrawList.cpp
+    src/Factories.cpp
+    src/GlyphCache.cpp
+    src/ImGuiState.cpp
     src/Plugin.cpp
+    src/ShapedText.cpp
     src/D3D12CommandContext.cpp
 )
 target_include_directories(reframework-d2d PRIVATE 
@@ -40,7 +60,8 @@ target_include_directories(reframework-d2d PRIVATE
     deps/reframework/include
 )
 target_compile_features(reframework-d2d PRIVATE cxx_std_20)
-target_link_libraries(reframework-d2d PRIVATE utf8cpp sol2::sol2 lua d2d1 dwrite d3d11 d3d12 dxgi d3dcompiler)
+target_link_libraries(reframework-d2d PRIVATE utf8cpp sol2::sol2 lua imgui dwrite d3d12 dxgi d3dcompiler dxguid windowscodecs)
+target_compile_definitions(reframework-d2d PRIVATE NOMINMAX)
 
 install(
     TARGETS reframework-d2d
