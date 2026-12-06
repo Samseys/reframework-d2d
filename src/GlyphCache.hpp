@@ -17,7 +17,7 @@ class GlyphCache {
 public:
     static GlyphCache& get();
 
-    void draw(IDWriteFactory3* dwrite, const ShapedText& text, ImDrawList* drawlist, float x, float y, ImU32 color);
+    void draw(const ShapedText& text, ImDrawList* drawlist, float x, float y, ImU32 color);
 
 private:
     static constexpr int PAGE_SIZE = 1024;
@@ -54,8 +54,6 @@ private:
     void add_page();
     void reuse_oldest_page();
     void start_page(int page);
-
-    Microsoft::WRL::ComPtr<IDWriteFactory3> m_dwrite{};
 
     std::unordered_map<Key, Glyph, KeyHash> m_glyphs{};
     std::vector<Microsoft::WRL::ComPtr<IDWriteFontFace>> m_faces{}; // keeps the faces in the keys alive

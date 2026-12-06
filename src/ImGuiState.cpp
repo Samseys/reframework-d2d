@@ -2,7 +2,8 @@
 
 #include "ImGuiState.hpp"
 
-ImGuiState::Lock::Lock(ImGuiState& state) : m_lock{state.m_mutex} {
+ImGuiState::Lock::Lock(ImGuiState& state)
+    : m_lock{state.m_mutex} {
     ImGui::SetCurrentContext(state.m_context);
 }
 

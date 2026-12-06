@@ -1,9 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
-#include <stdexcept>
 
-#include "Factories.hpp"
 #include "GlyphCache.hpp"
 
 #include "D2DPainter.hpp"
@@ -63,12 +61,14 @@ void fill_path(ImDrawList* dl, ImU32 col, bool convex) {
 }
 } // namespace
 
-D2DPainter::D2DPainter(int width, int height) : m_width{width}, m_height{height} {
+D2DPainter::D2DPainter(int width, int height)
+    : m_width{width}
+    , m_height{height} {
 }
 
 void D2DPainter::text(std::shared_ptr<D2DFont>& font, const std::string& text, float x, float y, unsigned int color) {
     auto shaped = font->shape(text);
-    GlyphCache::get().draw(dwrite_factory(), *shaped, m_drawlist, x, y, to_imgui_color(color));
+    GlyphCache::get().draw(*shaped, m_drawlist, x, y, to_imgui_color(color));
 }
 
 void D2DPainter::fill_rect(float x, float y, float w, float h, unsigned int color) {

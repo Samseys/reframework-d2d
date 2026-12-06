@@ -1,4 +1,5 @@
 #include <stdexcept>
+
 #include "D3D12CommandContext.hpp"
 
 D3D12CommandContext::D3D12CommandContext(ID3D12Device* device, const wchar_t* name) {

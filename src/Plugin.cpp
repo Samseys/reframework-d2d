@@ -39,7 +39,7 @@ struct Plugin {
     const std::chrono::duration<double> DEFAULT_UPDATE_INTERVAL{1.0 / 60.0};
     std::chrono::duration<double> d2d_update_interval{DEFAULT_UPDATE_INTERVAL};
     std::vector<DrawList::Command> painting{}; // render thread
-    std::mutex last_script_error_mutex{}; // set from both threads
+    std::mutex last_script_error_mutex{};      // set from both threads
     std::string last_script_error{};
 };
 
@@ -275,29 +275,27 @@ void on_ref_lua_state_created(lua_State* l) try {
     d2d["line"] = [](float x1, float y1, float x2, float y2, float thickness, unsigned int color) {
         commands().line(x1, y1, x2, y2, thickness, color);
     };
-	d2d["image"] = [](sol::object image_obj, float x, float y, sol::object w_obj, sol::object h_obj, sol::object alpha_obj) {
-		auto image = resource_arg<D2DImage>(image_obj, "image");
-		auto [w, h] = image->size();
-		float alpha = 1.0f;
+    d2d["image"] = [](sol::object image_obj, float x, float y, sol::object w_obj, sol::object h_obj, sol::object alpha_obj) {
+        auto image = resource_arg<D2DImage>(image_obj, "image");
+        auto [w, h] = image->size();
+        float alpha = 1.0f;
 
-		if (w_obj.is<float>()) {
-			w = w_obj.as<float>();
-		}
+        if (w_obj.is<float>()) {
+            w = w_obj.as<float>();
+        }
 
-		if (h_obj.is<float>()) {
-			h = h_obj.as<float>();
-		}
+        if (h_obj.is<float>()) {
+            h = h_obj.as<float>();
+        }
 
-		if (alpha_obj.is<float>()) {
-			alpha = alpha_obj.as<float>();
-		}
+        if (alpha_obj.is<float>()) {
+            alpha = alpha_obj.as<float>();
+        }
 
-		commands().image(image, x, y, w, h, alpha);
-	};
-    d2d["fill_circle"] = [](float x, float y, float r, unsigned int color) { commands().fill_circle(x, y, r, r, color); };
-    d2d["circle"] = [](float x, float y, float r, float thickness, unsigned int color) {
-        commands().circle(x, y, r, r, thickness, color);
+        commands().image(image, x, y, w, h, alpha);
     };
+    d2d["fill_circle"] = [](float x, float y, float r, unsigned int color) { commands().fill_circle(x, y, r, r, color); };
+    d2d["circle"] = [](float x, float y, float r, float thickness, unsigned int color) { commands().circle(x, y, r, r, thickness, color); };
     d2d["fill_oval"] = [](float x, float y, float rX, float rY, unsigned int color) { commands().fill_circle(x, y, rX, rY, color); };
     d2d["oval"] = [](float x, float y, float rX, float rY, float thickness, unsigned int color) {
         commands().circle(x, y, rX, rY, thickness, color);

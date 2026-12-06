@@ -4,6 +4,7 @@
 
 #include "imgui_internal.h"
 
+#include "Factories.hpp"
 #include "ImGuiState.hpp"
 
 #include "GlyphCache.hpp"
@@ -23,9 +24,7 @@ GlyphCache& GlyphCache::get() {
     return cache;
 }
 
-void GlyphCache::draw(IDWriteFactory3* dwrite, const ShapedText& text, ImDrawList* drawlist, float x, float y, ImU32 color) {
-    m_dwrite = dwrite;
-
+void GlyphCache::draw(const ShapedText& text, ImDrawList* drawlist, float x, float y, ImU32 color) {
     for (const auto& sg : text.glyphs) {
         const float origin_x = x + sg.x;
         const float origin_y = std::round(y + sg.baseline) - sg.rise;
@@ -70,16 +69,16 @@ const GlyphCache::Glyph& GlyphCache::glyph(
     DWRITE_GRID_FIT_MODE grid_fit = DWRITE_GRID_FIT_MODE_DEFAULT;
     ComPtr<IDWriteFontFace3> face3{};
     if (SUCCEEDED(face->QueryInterface(IID_PPV_ARGS(&face3)))) {
-        face3->GetRecommendedRenderingMode(em_size, 96.0f, 96.0f, nullptr, FALSE, DWRITE_OUTLINE_THRESHOLD_ANTIALIASED, measuring_mode,
-            nullptr, &mode, &grid_fit);
+        face3->GetRecommendedRenderingMode(
+            em_size, 96.0f, 96.0f, nullptr, FALSE, DWRITE_OUTLINE_THRESHOLD_ANTIALIASED, measuring_mode, nullptr, &mode, &grid_fit);
     }
     if (mode == DWRITE_RENDERING_MODE1_DEFAULT || mode == DWRITE_RENDERING_MODE1_OUTLINE || mode == DWRITE_RENDERING_MODE1_ALIASED) {
         mode = DWRITE_RENDERING_MODE1_NATURAL_SYMMETRIC;
     }
     ComPtr<IDWriteGlyphRunAnalysis> analysis{};
     RECT bounds{};
-    if (SUCCEEDED(m_dwrite->CreateGlyphRunAnalysis(&single, nullptr, mode, measuring_mode, grid_fit, DWRITE_TEXT_ANTIALIAS_MODE_GRAYSCALE,
-            (float)subpixel / SUBPIXEL_STEPS, 0.0f, &analysis)) &&
+    if (SUCCEEDED(dwrite_factory()->CreateGlyphRunAnalysis(&single, nullptr, mode, measuring_mode, grid_fit,
+            DWRITE_TEXT_ANTIALIAS_MODE_GRAYSCALE, (float)subpixel / SUBPIXEL_STEPS, 0.0f, &analysis)) &&
         SUCCEEDED(analysis->GetAlphaTextureBounds(DWRITE_TEXTURE_ALIASED_1x1, &bounds))) {
         const int w = bounds.right - bounds.left;
         const int h = bounds.bottom - bounds.top;

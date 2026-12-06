@@ -23,7 +23,7 @@ public:
 
     auto size() const { return std::make_tuple(m_width, m_height); }
 
-    // RGBA pixels twice: in RAM (before upload ours, after it ImGui's copy) and the GPU texture.
+    // Approximate memory: the RGBA pixels in RAM (ours before the upload, ImGui's copy after) plus the GPU texture.
     int64_t bytes() const { return (int64_t)m_width * m_height * 8; }
 
     // Every image alive, which Lua's collector can't see. Images can die on the render thread, hence atomic.

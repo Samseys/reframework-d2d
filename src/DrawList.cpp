@@ -78,8 +78,7 @@ void DrawList::Recorder::quad(
     commands.emplace_back(std::move(cmd));
 }
 
-void DrawList::Recorder::fill_quad(
-    float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4, unsigned int color) {
+void DrawList::Recorder::fill_quad(float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4, unsigned int color) {
     Command cmd{};
     cmd.type = CommandType::FILL_QUAD;
     cmd.fill_quad.x1 = x1;
@@ -154,7 +153,8 @@ void DrawList::Recorder::pie(float x, float y, float r, float startAngle, float 
     commands.emplace_back(std::move(cmd));
 }
 
-void DrawList::Recorder::outline_pie(float x, float y, float r, float startAngle, float sweepAngle, float thickness, unsigned int color, bool clockwise) {
+void DrawList::Recorder::outline_pie(
+    float x, float y, float r, float startAngle, float sweepAngle, float thickness, unsigned int color, bool clockwise) {
     Command cmd{};
     cmd.type = CommandType::OUTLINE_PIE;
     cmd.outline_pie.x = x;
@@ -168,7 +168,8 @@ void DrawList::Recorder::outline_pie(float x, float y, float r, float startAngle
     commands.emplace_back(std::move(cmd));
 }
 
-void DrawList::Recorder::ring(float x, float y, float outerRadius, float innerRadius, float startAngle, float sweepAngle, unsigned int color, bool clockwise) {
+void DrawList::Recorder::ring(
+    float x, float y, float outerRadius, float innerRadius, float startAngle, float sweepAngle, unsigned int color, bool clockwise) {
     Command cmd{};
     cmd.type = CommandType::RING;
     cmd.ring.x = x;

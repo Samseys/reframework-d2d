@@ -315,8 +315,9 @@ void D3D12Renderer::init_imgui() {
     info.DSVFormat = DXGI_FORMAT_UNKNOWN;
     info.UserData = this;
     info.SrvDescriptorHeap = m_srv_heap.Get();
-    // Never throws: it's called from inside ImGui's backend.
-    info.SrvDescriptorAllocFn = [](ImGui_ImplDX12_InitInfo* info, D3D12_CPU_DESCRIPTOR_HANDLE* out_cpu, D3D12_GPU_DESCRIPTOR_HANDLE* out_gpu) {
+    // Must not throw: ImGui's backend calls it.
+    info.SrvDescriptorAllocFn = [](ImGui_ImplDX12_InitInfo* info, D3D12_CPU_DESCRIPTOR_HANDLE* out_cpu,
+                                    D3D12_GPU_DESCRIPTOR_HANDLE* out_gpu) {
         auto self = (D3D12Renderer*)info->UserData;
         auto index = (int)SRV::Overflow;
         if (self->m_free_srvs.empty()) {
