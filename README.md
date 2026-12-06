@@ -9,7 +9,8 @@ it replaces the original instead of running alongside it.
 
 Drawing no longer goes through Direct2D, which runs on top of D3D11On12 and is unreliable under Proton. Shapes are
 drawn with Dear ImGui's D3D12 backend, and text is laid out by DirectWrite (with the same font matching, fallback
-and kerning) and drawn from a glyph cache.
+and kerning) and drawn from a glyph cache. A character DirectWrite has no font for falls back to an installed font
+that has it: Wine's fallback list names fonts Proton doesn't ship, so emoji would otherwise be boxes.
 
 Also: scripts and drawing no longer wait on each other, and misusing the API (drawing outside a draw function,
 `nil` fonts, images or text, text that isn't valid UTF-8) raises a Lua error instead of crashing the game.
