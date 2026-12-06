@@ -3,17 +3,11 @@ An [REFramework](https://github.com/praydog/REFramework) plugin that adds a 2D d
 of [cursey/reframework-d2d](https://github.com/cursey/reframework-d2d), reimplemented on Dear ImGui.
 
 ## How it differs from reframework-d2d
-It's a drop-in replacement that also works under Proton on Linux. The `d2d` API is unchanged, so existing scripts
-work as they are. It keeps the original's file names (`reframework-d2d.dll`, `reframework-d2d.lua`), so installing
-it replaces the original instead of running alongside it.
+It's a drop-in replacement that also works under Proton on Linux. The `d2d` API is the same, so existing scripts don't need any changes. The file names are the same too (`reframework-d2d.dll`, `reframework-d2d.lua`), so installing it overwrites the original.
 
-Drawing no longer goes through Direct2D, which runs on top of D3D11On12 and is unreliable under Proton. Shapes are
-drawn with Dear ImGui's D3D12 backend, and text is laid out by DirectWrite (with the same font matching, fallback
-and kerning) and drawn from a glyph cache. A character DirectWrite has no font for falls back to an installed font
-that has it: Wine's fallback list names fonts Proton doesn't ship, so emoji would otherwise be boxes.
+The original draws with Direct2D, which runs on top of D3D11On12, and that doesn't work reliably under Proton. This version draws shapes with Dear ImGui's D3D12 backend, directly into the game's frame. Text is still laid out by DirectWrite, so font matching, fallback and kerning are the same, and the glyphs are drawn from a cache. If DirectWrite's own fallback finds no font for a character, the plugin uses an installed font that has it. Under Proton this is what makes emoji show up, since Wine's fallback only looks for fonts that Proton doesn't ship.
 
-Also: scripts and drawing no longer wait on each other, and misusing the API (drawing outside a draw function,
-`nil` fonts, images or text, text that isn't valid UTF-8) raises a Lua error instead of crashing the game.
+Scripts and drawing no longer wait on each other. Using the API wrong, like drawing outside a draw function, passing `nil` fonts, images or text, or passing text that isn't valid UTF-8, raises a Lua error instead of crashing the game.
 
 ## Installing
 Copy `reframework-d2d.dll` to `<gamedir>\reframework\plugins` and `scripts\autorun\reframework-d2d.lua` to
