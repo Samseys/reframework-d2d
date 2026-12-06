@@ -17,11 +17,9 @@
 class D3D12Renderer {
 public:
     enum class RTV : int {
+        // One per swapchain buffer, as many as DXGI allows: frame generation can use more than the usual 2 or 3.
         BACKBUFFER_0,
-        BACKBUFFER_1,
-        BACKBUFFER_2,
-        BACKBUFFER_3,
-        D2D,
+        D2D = DXGI_MAX_SWAP_CHAIN_BUFFERS,
         COUNT,
     };
 

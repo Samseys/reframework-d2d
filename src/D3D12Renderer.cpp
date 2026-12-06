@@ -44,6 +44,10 @@ D3D12Renderer::D3D12Renderer(IDXGISwapChain* swapchain_, ID3D12Device* device_, 
         throw std::runtime_error{"Failed to get swapchain description"};
     }
 
+    if (swapchain_desc.BufferCount > DXGI_MAX_SWAP_CHAIN_BUFFERS) {
+        throw std::runtime_error{"Swapchain has more buffers than DXGI allows"};
+    }
+
     for (int i = 0; i < swapchain_desc.BufferCount; i++) {
         // Create a command context for each back buffer.
         // We create one for each because the GPU could be doing work on one while we're recording commands on another,
