@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <memory>
@@ -103,6 +104,35 @@ auto set_d2d_max_updaterate(double hz) {
     g_plugin->d2d_update_interval = std::chrono::duration<double>{1.0 / hz};
 }
 
+// Lua sees an image as a small handle, and REFramework's generational collector only frees old objects once Lua's own
+// heap doubles, so images a script drops would stay alive for hours. Run a full collection ourselves when enough image
+// memory or texture slots have been used since the last one. Paced like .NET's GC.AddMemoryPressure: the budget grows
+// with the image memory scripts still held after the last collection (as Lua's own trigger does with its heap), and
+// collections are at least 5 times their own duration apart.
+void collect_dropped_images(lua_State* l, int64_t new_bytes) {
+    constexpr int64_t MIN_BUDGET = 64 * 1024 * 1024;
+    constexpr int SLOT_LIMIT = D3D12Renderer::SRV_COUNT * 3 / 4;
+    static int64_t created_bytes{};
+    static int64_t held_bytes{}; // alive right after the last collection
+    static Clock::time_point last_start{};
+    static Clock::duration last_duration{};
+
+    created_bytes += new_bytes;
+
+    const auto budget = std::max(MIN_BUDGET, held_bytes);
+    const auto over_budget = created_bytes >= budget || D2DImage::s_live_count >= SLOT_LIMIT;
+
+    if (!over_budget || Clock::now() - last_start < last_duration * 5) {
+        return;
+    }
+
+    last_start = Clock::now();
+    lua_gc(l, LUA_GCCOLLECT);
+    last_duration = Clock::now() - last_start;
+    created_bytes = 0;
+    held_bytes = D2DImage::s_live_bytes;
+}
+
 void on_ref_lua_state_created(lua_State* l) try {
     g_plugin->lua = l;
     sol::state_view lua{l};
@@ -175,7 +205,7 @@ void on_ref_lua_state_created(lua_State* l) try {
 
     d2d.new_usertype<D2DImage>(
         "Image", sol::meta_function::construct,
-        [modpath](const char* filepath) {
+        [modpath](sol::this_state s, const char* filepath) {
             auto images_path = std::filesystem::path{modpath}.parent_path() / "reframework" / "images";
             auto image_path = images_path / filepath;
 
@@ -184,7 +214,9 @@ void on_ref_lua_state_created(lua_State* l) try {
                 return std::shared_ptr<D2DImage>{nullptr};
             }
 
-            return std::make_shared<D2DImage>(wic_factory(), image_path);
+            auto image = std::make_shared<D2DImage>(wic_factory(), image_path);
+            collect_dropped_images(s, image->bytes());
+            return image;
         },
         "size", &D2DImage::size);
 

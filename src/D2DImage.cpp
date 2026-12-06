@@ -45,9 +45,15 @@ D2DImage::D2DImage(ComPtr<IWICImagingFactory> wic, std::filesystem::path filepat
     if (FAILED(converter->CopyPixels(nullptr, width * 4, (UINT)m_pixels.size(), m_pixels.data()))) {
         throw std::runtime_error{"Failed to copy pixels from WIC"};
     }
+
+    s_live_bytes += bytes();
+    ++s_live_count;
 }
 
 D2DImage::~D2DImage() {
+    s_live_bytes -= bytes();
+    --s_live_count;
+
     if (m_texture != nullptr) {
         ImGuiState::get().retire_texture(m_texture);
     }

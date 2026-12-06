@@ -75,9 +75,10 @@ D3D12CommandContext::ComPtr<ID3D12GraphicsCommandList>& D3D12CommandContext::beg
     return m_cmd_list;
 }
 
-// Ends a failed recording without submitting it.
+// Ends a failed recording without submitting it. begin() waited for the GPU, so the allocator is free to reset.
 void D3D12CommandContext::abandon() {
     m_cmd_list->Close();
+    m_cmd_allocator->Reset();
     m_cmd_list->Reset(m_cmd_allocator.Get(), nullptr);
     m_mtx.unlock();
 }

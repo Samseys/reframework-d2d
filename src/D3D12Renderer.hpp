@@ -26,7 +26,7 @@ public:
     };
 
     // SRV 0 is the offscreen texture, ImGui allocates the rest. Overflow is shared once they run out.
-    static constexpr int SRV_COUNT = 256;
+    static constexpr int SRV_COUNT = 4096;
     enum class SRV : int { D2D, Overflow };
 
     D3D12Renderer(IDXGISwapChain* swapchain_, ID3D12Device* device_, ID3D12CommandQueue* cmd_queue_);

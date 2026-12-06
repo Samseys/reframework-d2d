@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <filesystem>
 #include <tuple>
@@ -21,6 +22,13 @@ public:
     ImTextureRef texture();
 
     auto size() const { return std::make_tuple(m_width, m_height); }
+
+    // RGBA pixels twice: in RAM (before upload ours, after it ImGui's copy) and the GPU texture.
+    int64_t bytes() const { return (int64_t)m_width * m_height * 8; }
+
+    // Every image alive, which Lua's collector can't see. Images can die on the render thread, hence atomic.
+    static inline std::atomic<int64_t> s_live_bytes{};
+    static inline std::atomic<int> s_live_count{};
 
 private:
     uint32_t m_width{};

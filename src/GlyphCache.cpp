@@ -157,7 +157,8 @@ void GlyphCache::add_page() {
 void GlyphCache::reuse_oldest_page() {
     const auto oldest = (int)(std::min_element(m_page_last_drawn.begin(), m_page_last_drawn.end()) - m_page_last_drawn.begin());
 
-    std::erase_if(m_glyphs, [oldest](const auto& entry) { return entry.second.page == oldest; });
+    // Glyphs with no bitmap (page -1) go too, or they'd pile up with every new font and size.
+    std::erase_if(m_glyphs, [oldest](const auto& entry) { return entry.second.page == oldest || entry.second.page < 0; });
     std::erase_if(m_faces, [this](const auto& face) {
         return std::none_of(m_glyphs.begin(), m_glyphs.end(), [&face](const auto& entry) { return entry.first.face == face.Get(); });
     });

@@ -51,7 +51,9 @@ void ImGuiState::free_destroyed_textures() {
             return false;
         }
 
+        // Also out of the texture list the last frame built: the backend's shutdown on a device reset walks it.
         ImGui::UnregisterUserTexture(tex);
+        ImGui::GetPlatformIO().Textures.find_erase(tex);
         IM_DELETE(tex);
         return true;
     });
