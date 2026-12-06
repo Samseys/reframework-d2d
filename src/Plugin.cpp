@@ -413,6 +413,9 @@ void on_ref_frame() try {
     }
 
     const bool update_d2d = g_plugin->drawlist.take(g_plugin->painting);
+    if (update_d2d) {
+        D2DFont::start_update();
+    }
 
     g_plugin->d3d12->render(
         [](D2DPainter& d2d) {
