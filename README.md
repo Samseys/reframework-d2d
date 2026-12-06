@@ -16,8 +16,7 @@ Also: scripts and drawing no longer wait on each other, and misusing the API (dr
 
 ## Installing
 Copy `reframework-d2d.dll` to `<gamedir>\reframework\plugins` and `scripts\autorun\reframework-d2d.lua` to
-`<gamedir>\reframework\autorun`. Under Proton, REFramework itself also needs the launch option
-`WINEDLLOVERRIDES="dinput8.dll=n,b" %command%`.
+`<gamedir>\reframework\autorun`.
 
 ## Building
 Currently suggest building in RelWithDebInfo so that when issues arise you can debug and fix them.
