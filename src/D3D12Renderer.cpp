@@ -316,7 +316,7 @@ void D3D12Renderer::init_imgui() {
         auto self = (D3D12Renderer*)info->UserData;
         auto index = (int)SRV::Overflow;
         if (self->m_free_srvs.empty()) {
-            reframework::API::get()->log_error("[reframework-d2d] Out of texture descriptors: too many images, some will draw wrong");
+            reframework::API::get()->log_error("[reframework-d2d-imgui] Out of texture descriptors: too many images, some will draw wrong");
         } else {
             index = self->m_free_srvs.back();
             self->m_free_srvs.pop_back();

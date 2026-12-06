@@ -34,7 +34,7 @@ jobs:
       - name: Upload artifacts (DLL and Lua)
         uses: actions/upload-artifact@v4.3.1
         with:
-          name: REFramework-D2D
+          name: reframework-d2d-imgui
           path: |
             ${{github.workspace}}\artifacts\*
           if-no-files-found: error
@@ -51,7 +51,7 @@ jobs:
       - name: Download built artifacts
         uses: actions/download-artifact@v4
         with:
-          name: REFramework-D2D
+          name: reframework-d2d-imgui
           path: ${{github.workspace}}/release-temp
 
       - name: Organize release files
@@ -65,12 +65,12 @@ jobs:
       - name: Package release files
         run: |
           cd ${{github.workspace}}/release
-          zip -r REFramework-D2D.zip reframework
+          zip -r reframework-d2d-imgui.zip reframework
         shell: bash
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{github.workspace}}/release/REFramework-D2D.zip
+          files: ${{github.workspace}}/release/reframework-d2d-imgui.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

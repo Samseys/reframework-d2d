@@ -348,7 +348,7 @@ void on_ref_lua_state_created(lua_State* l) try {
     g_plugin->needs_init = true;
 } catch (const std::exception& e) {
     handle_error_message(e.what());
-    API::get()->log_error("[reframework-d2d] [on_ref_lua_state_created] %s", e.what());
+    API::get()->log_error("[reframework-d2d-imgui] [on_ref_lua_state_created] %s", e.what());
 }
 
 void on_ref_lua_state_destroyed(lua_State* l) try {
@@ -364,7 +364,7 @@ void on_ref_lua_state_destroyed(lua_State* l) try {
     g_plugin->lua = nullptr;
 } catch (const std::exception& e) {
     handle_error_message(e.what());
-    API::get()->log_error("[reframework-d2d] [on_ref_lua_state_destroyed] %s", e.what());
+    API::get()->log_error("[reframework-d2d-imgui] [on_ref_lua_state_destroyed] %s", e.what());
 }
 
 void on_ref_device_reset() try {
@@ -375,7 +375,7 @@ void on_ref_device_reset() try {
     g_plugin->renderer_failed = false;
 } catch (const std::exception& e) {
     handle_error_message(e.what());
-    API::get()->log_error("[reframework-d2d] [on_ref_lua_device_reset] %s", e.what());
+    API::get()->log_error("[reframework-d2d-imgui] [on_ref_lua_device_reset] %s", e.what());
 }
 
 void on_ref_frame() try {
@@ -397,7 +397,7 @@ void on_ref_frame() try {
         } catch (const std::exception& e) {
             g_plugin->renderer_failed = true;
             handle_error_message(e.what());
-            API::get()->log_error("[reframework-d2d] Renderer setup failed, not retrying until the device resets: %s", e.what());
+            API::get()->log_error("[reframework-d2d-imgui] Renderer setup failed, not retrying until the device resets: %s", e.what());
             return;
         }
         g_plugin->d2d = g_plugin->d3d12->get_d2d().get();
@@ -516,7 +516,7 @@ void on_begin_rendering() try {
             } catch (const std::exception& e) {
                 // Not a MessageBox: it blocks with the Lua lock held and can open behind the game.
                 handle_error_message(e.what());
-                API::get()->log_error("[reframework-d2d] [init_fn] %s", e.what());
+                API::get()->log_error("[reframework-d2d-imgui] [init_fn] %s", e.what());
             }
         }
     }

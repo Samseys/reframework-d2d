@@ -84,7 +84,7 @@ D2DFont::D2DFont(
         }
     }
 
-    reframework::API::get()->log_info("[reframework-d2d] [D2DFont] Chose family %S for font %S", wide_family.c_str(), filepath.filename().c_str() );
+    reframework::API::get()->log_info("[reframework-d2d-imgui] [D2DFont] Chose family %S for font %S", wide_family.c_str(), filepath.filename().c_str() );
 
     if (FAILED(m_dwrite->CreateTextFormat(wide_family.c_str(), m_fontCollection.Get(),
             bold ? DWRITE_FONT_WEIGHT_BOLD : DWRITE_FONT_WEIGHT_NORMAL,

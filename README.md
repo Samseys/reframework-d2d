@@ -1,10 +1,11 @@
-# REFramework Direct 2D
-This is an [REFramework](https://github.com/praydog/REFramework) plugin that adds a 2D drawing scripting API
-(originally built on Direct2D, hence the name).
+# reframework-d2d-imgui
+An [REFramework](https://github.com/praydog/REFramework) plugin that adds a 2D drawing scripting API, the `d2d` API
+of [cursey/reframework-d2d](https://github.com/cursey/reframework-d2d), reimplemented on Dear ImGui.
 
-## About this fork
-A drop-in replacement for [cursey/reframework-d2d](https://github.com/cursey/reframework-d2d) that also works
-under Proton on Linux. The `d2d` API is unchanged, so existing scripts work as they are.
+## How it differs from reframework-d2d
+It's a drop-in replacement that also works under Proton on Linux. The `d2d` API is unchanged, so existing scripts
+work as they are. It keeps the original's file names (`reframework-d2d.dll`, `reframework-d2d.lua`), so installing
+it replaces the original instead of running alongside it.
 
 Drawing no longer goes through Direct2D, which runs on top of D3D11On12 and is unreliable under Proton. Shapes are
 drawn with Dear ImGui's D3D12 backend, and text is laid out by DirectWrite (with the same font matching, fallback
@@ -21,8 +22,8 @@ Copy `reframework-d2d.dll` to `<gamedir>\reframework\plugins` and `scripts\autor
 ## Building
 Currently suggest building in RelWithDebInfo so that when issues arise you can debug and fix them.
 ```
-git clone https://github.com/Samseys/reframework-d2d.git
-cd reframework-d2d
+git clone https://github.com/Samseys/reframework-d2d-imgui.git
+cd reframework-d2d-imgui
 cmake -B build
 cmake --build build --config RelWithDebInfo
 ```
